@@ -15,17 +15,17 @@ let package = Package(
         // The App Clip's prover, at the version the clip uses
         .package(url: "https://github.com/Swoir/Swoir", exact: "1.0.0-3"),
         .package(url: "https://github.com/Swoir/Swoirenberg.git", exact: "1.0.0-3"),
-        // Regula's Document Reader 9.11, newer than the ZKPassport app's 9.9: its tilt screen shows the user how to tilt
+        // Regula's Document Reader 9.11: its tilt screen shows the user how to tilt
         .package(url: "https://github.com/regulaforensics/DocumentReader-Swift-Package.git", exact: "9.11.7500"),
         .package(url: "https://github.com/regulaforensics/DocumentReaderFullAuth-Swift-Package.git", exact: "9.11.22081"),
     ],
     targets: [
         // The Rust crate zkpassport-mobile and the Swift generated from it (mobile-sdk/scripts/setup-ios.sh)
-        .binaryTarget(name: "ZKPassportMobileFFI", url: "https://github.com/zkpassport/zkpassport-packages/releases/download/mobile-sdk-v0.1.3/ZKPassportMobileFFI.xcframework.zip", checksum: "5ba68ceeb702b0ef4b7992146558fb9188211c5364b4b291661c23bafbf8bfef"),
+        .binaryTarget(name: "ZKPassportMobileFFI", url: "https://github.com/zkpassport/zkpassport-packages/releases/download/mobile-sdk-v0.1.4/ZKPassportMobileFFI.xcframework.zip", checksum: "6634e821493101b9bf7257ab3a83c4d613c10d5db3687e3a07c4f811f2434740"),
         .target(name: "ZKPassportMobile", dependencies: ["ZKPassportMobileFFI"]),
         // Static-libcrypto OpenSSL (mobile-sdk/scripts/build-openssl-ios.sh). Its own names keep it apart from other
         // OpenSSL copies in the app
-        .binaryTarget(name: "ZKPassportOpenSSL", url: "https://github.com/zkpassport/zkpassport-packages/releases/download/mobile-sdk-v0.1.3/ZKPassportOpenSSL.xcframework.zip", checksum: "4f4b92e1fa983dd55423c9379315b26da1cb5fe44e3b5b04b32365dc8cd65ba7"),
+        .binaryTarget(name: "ZKPassportOpenSSL", url: "https://github.com/zkpassport/zkpassport-packages/releases/download/mobile-sdk-v0.1.4/ZKPassportOpenSSL.xcframework.zip", checksum: "4f4b92e1fa983dd55423c9379315b26da1cb5fe44e3b5b04b32365dc8cd65ba7"),
         // The App Clip's chip reader, based on NFCPassportReader (MIT, see its LICENSE)
         .target(
             name: "ZKPassportChipReader",
