@@ -657,28 +657,30 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 /**
  * The head circle of a strict face match. The user moves their head in a slow circle, and each
- * part of the ring lights up when the head points at it.
+ * part of the ring lights up when the head points at it. Every circle starts at a random part and
+ * goes in a random direction, and the parts light up in that order.
  */
 public protocol HeadCircleProtocol: AnyObject, Sendable {
     
     /**
-     * Lights a part. The phone calls this once the frame that pointed at the part shows the same
-     * person as the matched face. The arrow stays on the part it asks for until that part is lit:
-     * a quick head movement can light another part, and an arrow that followed it would jump.
+     * The part to light, if the head points at the next one or the one after it. A head that points
+     * to the other side of the ring starts the circle again.
+     */
+    func follow(pose: HeadPose)  -> UInt32?
+    
+    /**
+     * Lights the parts up to this one. The phone calls this once the frame that pointed at the part
+     * shows the same person as the matched face.
      */
     func light(part: UInt32)  -> HeadCircleProgress
     
     func progress()  -> HeadCircleProgress
     
-    /**
-     * The unlit part the head points at, if it points at one.
-     */
-    func unlitPartPointedAt(pose: HeadPose)  -> UInt32?
-    
 }
 /**
  * The head circle of a strict face match. The user moves their head in a slow circle, and each
- * part of the ring lights up when the head points at it.
+ * part of the ring lights up when the head points at it. Every circle starts at a random part and
+ * goes in a random direction, and the parts light up in that order.
  */
 open class HeadCircle: HeadCircleProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -746,9 +748,22 @@ public convenience init(start: HeadPose) {
 
     
     /**
-     * Lights a part. The phone calls this once the frame that pointed at the part shows the same
-     * person as the matched face. The arrow stays on the part it asks for until that part is lit:
-     * a quick head movement can light another part, and an arrow that followed it would jump.
+     * The part to light, if the head points at the next one or the one after it. A head that points
+     * to the other side of the ring starts the circle again.
+     */
+open func follow(pose: HeadPose) -> UInt32?  {
+    return try!  FfiConverterOptionUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_zkpassport_mobile_fn_method_headcircle_follow(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeHeadPose_lower(pose),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Lights the parts up to this one. The phone calls this once the frame that pointed at the part
+     * shows the same person as the matched face.
      */
 open func light(part: UInt32) -> HeadCircleProgress  {
     return try!  FfiConverterTypeHeadCircleProgress_lift(try! rustCall() {
@@ -765,19 +780,6 @@ open func progress() -> HeadCircleProgress  {
         uniffiCallStatus in
     uniffi_zkpassport_mobile_fn_method_headcircle_progress(
             self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The unlit part the head points at, if it points at one.
-     */
-open func unlitPartPointedAt(pose: HeadPose) -> UInt32?  {
-    return try!  FfiConverterOptionUInt32.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_zkpassport_mobile_fn_method_headcircle_unlit_part_pointed_at(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeHeadPose_lower(pose),uniffiCallStatus
     )
 })
 }
@@ -1320,6 +1322,173 @@ public func FfiConverterTypeMrzReader_lift(_ handle: UInt64) throws -> MrzReader
 #endif
 public func FfiConverterTypeMrzReader_lower(_ value: MrzReader) -> UInt64 {
     return FfiConverterTypeMrzReader.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The last comparisons of the live face with the ID's photo. One comparison can be wrong, so
+ * several have to match.
+ */
+public protocol PhotoComparisonsProtocol: AnyObject, Sendable {
+    
+    /**
+     * Adds the comparison of a new faceprint, and tells whether it matches.
+     */
+    func add(similarity: Float)  -> Bool
+    
+    /**
+     * Forgets the comparisons, for when the face left its place or the match starts again.
+     */
+    func clear() 
+    
+    func enoughMatch()  -> Bool
+    
+}
+/**
+ * The last comparisons of the live face with the ID's photo. One comparison can be wrong, so
+ * several have to match.
+ */
+open class PhotoComparisons: PhotoComparisonsProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_zkpassport_mobile_fn_clone_photocomparisons(self.handle, $0) }
+    }
+public convenience init() {
+    let handle =
+        try! rustCall() {
+        uniffiCallStatus in
+    uniffi_zkpassport_mobile_fn_constructor_photocomparisons_new(uniffiCallStatus
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_zkpassport_mobile_fn_free_photocomparisons(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Adds the comparison of a new faceprint, and tells whether it matches.
+     */
+open func add(similarity: Float) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_zkpassport_mobile_fn_method_photocomparisons_add(
+            self.uniffiCloneHandle(),
+        FfiConverterFloat.lower(similarity),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Forgets the comparisons, for when the face left its place or the match starts again.
+     */
+open func clear()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_zkpassport_mobile_fn_method_photocomparisons_clear(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+open func enoughMatch() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_zkpassport_mobile_fn_method_photocomparisons_enough_match(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePhotoComparisons: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = PhotoComparisons
+
+    public static func lift(_ handle: UInt64) throws -> PhotoComparisons {
+        return PhotoComparisons(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: PhotoComparisons) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PhotoComparisons {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: PhotoComparisons, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePhotoComparisons_lift(_ handle: UInt64) throws -> PhotoComparisons {
+    return try FfiConverterTypePhotoComparisons.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePhotoComparisons_lower(_ value: PhotoComparisons) -> UInt64 {
+    return FfiConverterTypePhotoComparisons.lower(value)
 }
 
 
@@ -3401,7 +3570,7 @@ public struct FacematchResult: Equatable, Hashable {
     public var mode: FacematchMode
     public var id: IdData
     /**
-     * The faceprint of the ID's photo: 512 values.
+     * The faceprint of the ID's photo: 128 values.
      */
     public var idPhotoFaceprint: [Float]
     /**
@@ -3414,7 +3583,7 @@ public struct FacematchResult: Equatable, Hashable {
     // declare one manually.
     public init(appVersion: String, mode: FacematchMode, id: IdData, 
         /**
-         * The faceprint of the ID's photo: 512 values.
+         * The faceprint of the ID's photo: 128 values.
          */idPhotoFaceprint: [Float], 
         /**
          * The cosine similarity of the two faceprints, and the least the face model accepts.
@@ -3484,10 +3653,9 @@ public struct HeadCircleProgress: Equatable, Hashable {
      */
     public var litParts: [Bool]
     /**
-     * The part the screen asks for next, and where the user moves their head to light it.
+     * The part the screen asks for next.
      */
     public var nextPart: UInt32
-    public var nextDirection: String
     public var isComplete: Bool
 
     // Default memberwise initializers are never public by default, so we
@@ -3497,11 +3665,10 @@ public struct HeadCircleProgress: Equatable, Hashable {
          * For each part of the ring, whether it is lit.
          */litParts: [Bool], 
         /**
-         * The part the screen asks for next, and where the user moves their head to light it.
-         */nextPart: UInt32, nextDirection: String, isComplete: Bool) {
+         * The part the screen asks for next.
+         */nextPart: UInt32, isComplete: Bool) {
         self.litParts = litParts
         self.nextPart = nextPart
-        self.nextDirection = nextDirection
         self.isComplete = isComplete
     }
 
@@ -3523,7 +3690,6 @@ public struct FfiConverterTypeHeadCircleProgress: FfiConverterRustBuffer {
             try HeadCircleProgress(
                 litParts: FfiConverterSequenceBool.read(from: &buf), 
                 nextPart: FfiConverterUInt32.read(from: &buf), 
-                nextDirection: FfiConverterString.read(from: &buf), 
                 isComplete: FfiConverterBool.read(from: &buf)
         )
     }
@@ -3531,7 +3697,6 @@ public struct FfiConverterTypeHeadCircleProgress: FfiConverterRustBuffer {
     public static func write(_ value: HeadCircleProgress, into buf: inout [UInt8]) {
         FfiConverterSequenceBool.write(value.litParts, into: &buf)
         FfiConverterUInt32.write(value.nextPart, into: &buf)
-        FfiConverterString.write(value.nextDirection, into: &buf)
         FfiConverterBool.write(value.isComplete, into: &buf)
     }
 }
@@ -5698,6 +5863,30 @@ fileprivate struct FfiConverterOptionTypeProofMode: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionSequenceUInt64: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt64]?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterSequenceUInt64.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterSequenceUInt64.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]?
 
@@ -5716,6 +5905,31 @@ fileprivate struct FfiConverterOptionSequenceString: FfiConverterRustBuffer {
         case 1: return try FfiConverterSequenceString.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceUInt64: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt64]
+
+    public static func write(_ value: [UInt64], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterUInt64.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UInt64] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UInt64]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterUInt64.read(from: &buf))
+        }
+        return seq
     }
 }
 
@@ -6095,6 +6309,20 @@ public func parseAadhaarQr(qrText: String) -> AadhaarQr?  {
 })
 }
 /**
+ * Adds a face scan that starts now to the times of the earlier ones, in seconds since 1970. Gives
+ * the times to save, or nothing when there were too many scans lately. The phone deletes the saved
+ * times once a face matches.
+ */
+public func addFaceScan(earlierScans: [UInt64], now: UInt64) -> [UInt64]?  {
+    return try!  FfiConverterOptionSequenceUInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_zkpassport_mobile_fn_func_add_face_scan(
+        FfiConverterSequenceUInt64.lower(earlierScans),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+/**
  * Whether the face is in the middle of the frame, where the screen shows the oval.
  */
 public func faceIsCentered(face: FaceInFrame) -> Bool  {
@@ -6113,6 +6341,16 @@ public func faceIsCloseEnough(face: FaceInFrame) -> Bool  {
         uniffiCallStatus in
     uniffi_zkpassport_mobile_fn_func_face_is_close_enough(
         FfiConverterTypeFaceInFrame_lower(face),uniffiCallStatus
+    )
+})
+}
+/**
+ * The least similarity of two faceprints of the same person, as in the ZKPassport app.
+ */
+public func faceMatchThreshold() -> Float  {
+    return try!  FfiConverterFloat.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_zkpassport_mobile_fn_func_face_match_threshold(uniffiCallStatus
     )
 })
 }
@@ -6245,10 +6483,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_zkpassport_mobile_checksum_func_parse_aadhaar_qr() != 41974) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_zkpassport_mobile_checksum_func_add_face_scan() != 22388) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_zkpassport_mobile_checksum_func_face_is_centered() != 15548) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_zkpassport_mobile_checksum_func_face_is_close_enough() != 31597) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_zkpassport_mobile_checksum_func_face_match_threshold() != 37786) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_zkpassport_mobile_checksum_func_head_circle_part_count() != 60914) {
@@ -6278,13 +6522,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_zkpassport_mobile_checksum_func_typed_details() != 2024) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_zkpassport_mobile_checksum_method_headcircle_light() != 30144) {
+    if (uniffi_zkpassport_mobile_checksum_method_headcircle_follow() != 57502) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_zkpassport_mobile_checksum_method_headcircle_light() != 3267) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_zkpassport_mobile_checksum_method_headcircle_progress() != 6948) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_zkpassport_mobile_checksum_method_headcircle_unlit_part_pointed_at() != 39342) {
+    if (uniffi_zkpassport_mobile_checksum_method_photocomparisons_add() != 12596) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_zkpassport_mobile_checksum_method_photocomparisons_clear() != 31991) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_zkpassport_mobile_checksum_method_photocomparisons_enough_match() != 46654) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_zkpassport_mobile_checksum_method_mrzreader_offer() != 36514) {
@@ -6348,6 +6601,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_zkpassport_mobile_checksum_constructor_headcircle_new() != 54560) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_zkpassport_mobile_checksum_constructor_photocomparisons_new() != 37345) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_zkpassport_mobile_checksum_constructor_mrzreader_new() != 3208) {

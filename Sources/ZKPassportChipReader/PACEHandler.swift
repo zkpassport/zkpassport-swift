@@ -87,18 +87,6 @@ public class PACEHandler {
 
         paceKeyType = PACEHandler.MRZ_PACE_KEY_REFERENCE
         paceKey = try createPaceKey( from: mrzKey )
-        
-        // Temporary logging
-        Log.verbose("doPace - inpit parameters" )
-        Log.verbose("paceOID - \(paceOID)" )
-        Log.verbose("parameterSpec - \(parameterSpec)" )
-        Log.verbose("mappingType - \(mappingType!)" )
-        Log.verbose("agreementAlg - \(agreementAlg)" )
-        Log.verbose("cipherAlg - \(cipherAlg)" )
-        Log.verbose("digestAlg - \(digestAlg)" )
-        Log.verbose("keyLength - \(keyLength)" )
-        Log.verbose("keyLength - \(mrzKey)" )
-        Log.verbose("paceKey - \(binToHexRep(paceKey, asArray:true))" )
 
         // First start the initial auth call
         _ = try await tagReader.sendMSESetATMutualAuth(oid: paceOID, keyType: paceKeyType)
@@ -160,7 +148,6 @@ public class PACEHandler {
             throw PassportReaderError.UnsupportedCipherAlgorithm
         }
 
-        Log.verbose( "Decrypted nonce - \(binToHexRep(decryptedNonce, asArray:true) )" )
         return decryptedNonce
     }
     
@@ -312,14 +299,11 @@ public class PACEHandler {
 
         Log.debug( "Computing shared secret...")
         let sharedSecret = OpenSSLUtils.computeSharedSecret(privateKeyPair: pcdKeyPair, publicKey: passportPublicKey)
-        Log.verbose( "Shared secret - \(binToHexRep(sharedSecret, asArray:true))")
 
         Log.debug( "Deriving ksEnc and ksMac keys from shared secret")
         let gen = SecureMessagingSessionKeyGenerator()
         let encKey = try gen.deriveKey(keySeed: sharedSecret, cipherAlgName: cipherAlg, keyLength: keyLength, mode: .ENC_MODE)
         let macKey = try gen.deriveKey(keySeed: sharedSecret, cipherAlgName: cipherAlg, keyLength: keyLength, mode: .MAC_MODE)
-        Log.verbose( "encKey - \(binToHexRep(encKey, asArray:true))")
-        Log.verbose( "macKey - \(binToHexRep(macKey, asArray:true))")
 
         // Step 4 - generate authentication token
         Log.debug( "Generating authentication token")
@@ -347,8 +331,8 @@ public class PACEHandler {
         Log.verbose( "Received authentication token from passport - \(piccToken)")
 
         guard piccToken == expectedPICCToken else {
-            Log.error( "Error PICC Token mismatch!\npicToken - \(piccToken)\nexpectedPICCToken - \(expectedPICCToken)" )
-            throw PassportReaderError.PACEError( "Step3 KeyAgreement", "Error PICC Token mismatch!\npicToken - \(piccToken)\nexpectedPICCToken - \(expectedPICCToken)" )
+            Log.error( "Error PICC Token mismatch!" )
+            throw PassportReaderError.PACEError( "Step3 KeyAgreement", "Error PICC Token mismatch!" )
         }
         
         Log.debug( "Auth token from passport matches expected token!" )
@@ -553,7 +537,6 @@ extension PACEHandler {
         
         Log.verbose( "Generating Authentication Token" )
         Log.verbose( "EncodedPubKey = \(binToHexRep(encodedPublicKeyData, asArray: true))" )
-        Log.verbose( "macKey = \(binToHexRep(macKey, asArray: true))" )
 
         let maccedPublicKeyDataObject = mac(algoName: cipherAlg == "DESede" ? .DES : .AES, key: macKey, msg: encodedPublicKeyData)
 

@@ -21,11 +21,11 @@ let package = Package(
     ],
     targets: [
         // The Rust crate zkpassport-mobile and the Swift generated from it (mobile-sdk/scripts/setup-ios.sh)
-        .binaryTarget(name: "ZKPassportMobileFFI", url: "https://github.com/zkpassport/zkpassport-packages/releases/download/mobile-sdk-v0.1.4/ZKPassportMobileFFI.xcframework.zip", checksum: "6634e821493101b9bf7257ab3a83c4d613c10d5db3687e3a07c4f811f2434740"),
+        .binaryTarget(name: "ZKPassportMobileFFI", url: "https://github.com/zkpassport/zkpassport-packages/releases/download/mobile-sdk-v0.1.5/ZKPassportMobileFFI.xcframework.zip", checksum: "cf4f587abd59c05576be8661beb6f3ef0b5e5673c61924ad4233c922a9fa68d4"),
         .target(name: "ZKPassportMobile", dependencies: ["ZKPassportMobileFFI"]),
         // Static-libcrypto OpenSSL (mobile-sdk/scripts/build-openssl-ios.sh). Its own names keep it apart from other
         // OpenSSL copies in the app
-        .binaryTarget(name: "ZKPassportOpenSSL", url: "https://github.com/zkpassport/zkpassport-packages/releases/download/mobile-sdk-v0.1.4/ZKPassportOpenSSL.xcframework.zip", checksum: "4f4b92e1fa983dd55423c9379315b26da1cb5fe44e3b5b04b32365dc8cd65ba7"),
+        .binaryTarget(name: "ZKPassportOpenSSL", url: "https://github.com/zkpassport/zkpassport-packages/releases/download/mobile-sdk-v0.1.5/ZKPassportOpenSSL.xcframework.zip", checksum: "5957b4711f91d7460657a5fb7fe139724d9798c9644d6f9def066a36adcfa107"),
         // The App Clip's chip reader, based on NFCPassportReader (MIT, see its LICENSE)
         .target(
             name: "ZKPassportChipReader",
