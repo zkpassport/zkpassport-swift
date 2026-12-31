@@ -2008,9 +2008,21 @@ public protocol RequestProtocol: AnyObject, Sendable {
     func cancel() 
     
     /**
+     * Fails with `RequirementsNotMet` when this ID cannot pass the request, so that the user hears it before the face
+     * scan and the proofs. Sanctions are checked only when the proofs are made.
+     */
+    func checkRequirements(id: IdData) throws 
+    
+    /**
      * What the consent screen shows before anything is scanned.
      */
     func consent()  -> Consent
+    
+    /**
+     * Downloads what `prove` needs, such as the prover's setup file (64 MB on iOS, 128 MB on Android, once). Call it
+     * when the user accepts the request, so that the files arrive during the ID scan.
+     */
+    func downloadAhead() async 
     
     /**
      * The face scan `prove` needs for this ID, if any.
@@ -2100,6 +2112,19 @@ open func cancel()  {try! rustCall() {
 }
     
     /**
+     * Fails with `RequirementsNotMet` when this ID cannot pass the request, so that the user hears it before the face
+     * scan and the proofs. Sanctions are checked only when the proofs are made.
+     */
+open func checkRequirements(id: IdData)throws   {try rustCallWithError(FfiConverterTypeZkPassportError_lift) {
+        uniffiCallStatus in
+    uniffi_zkpassport_mobile_fn_method_request_check_requirements(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeIdData_lower(id),uniffiCallStatus
+    )
+}
+}
+    
+    /**
      * What the consent screen shows before anything is scanned.
      */
 open func consent() -> Consent  {
@@ -2109,6 +2134,27 @@ open func consent() -> Consent  {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
+}
+    
+    /**
+     * Downloads what `prove` needs, such as the prover's setup file (64 MB on iOS, 128 MB on Android, once). Call it
+     * when the user accepts the request, so that the files arrive during the ID scan.
+     */
+open func downloadAhead()async   {
+    return
+        try!  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_zkpassport_mobile_fn_method_request_download_ahead(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_zkpassport_mobile_rust_future_poll_void,
+            completeFunc: ffi_zkpassport_mobile_rust_future_complete_void,
+            freeFunc: ffi_zkpassport_mobile_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: nil
+            
+        )
 }
     
     /**
@@ -5305,7 +5351,7 @@ enum ZkPassportError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case IdNotAccepted(reason: String
     )
     /**
-     * A check of the request rejected the ID's data.
+     * The ID fails a check of the request. `circuit` is the name of the check's circuit, or `not_expired`.
      */
     case RequirementsNotMet(circuit: String
     )
@@ -6579,7 +6625,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_zkpassport_mobile_checksum_method_request_cancel() != 16908) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_zkpassport_mobile_checksum_method_request_check_requirements() != 1204) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_zkpassport_mobile_checksum_method_request_consent() != 58639) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_zkpassport_mobile_checksum_method_request_download_ahead() != 64534) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_zkpassport_mobile_checksum_method_request_facematch_mode() != 36772) {

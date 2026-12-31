@@ -167,7 +167,7 @@ struct VerificationFlowView: View {
             case .proving(let status):
                 message(title: "Making your proof", text: status, busy: true) {}
             case .failed(let error, let scannedID):
-                message(title: "Something went wrong",
+                message(title: isRequirementsNotMet(error) ? "Requirements not met" : "Something went wrong",
                         text: (error as? ZkPassportError)?.message() ?? error.localizedDescription) {
                     primaryButton("Try again") {
                         if let scannedID { continueWith(scannedID) } else { chooseDocument() }
@@ -183,6 +183,8 @@ struct VerificationFlowView: View {
     private var offeredIdTypes: [IdType] { request.offeredIdTypes(cameraReader: cameraReader) }
 
     private func chooseDocument() {
+        // Goes on when the user closes the flow: the files are kept for the next check
+        Task { await request.downloadAhead() }
         let offered = offeredIdTypes
         if offered.contains(.cameraRead) { cameraReader?.prepare() }
         if offered.count == 1 {
@@ -240,6 +242,12 @@ struct VerificationFlowView: View {
     }
 
     private func continueWith(_ document: ZKPassport.Document) {
+        do {
+            try request.checkRequirements(id: document.id)
+        } catch {
+            step = .failed(error)
+            return
+        }
         if request.facematchMode(id: document.id) != nil {
             step = .faceScan(document)
         } else {
@@ -258,6 +266,10 @@ struct VerificationFlowView: View {
         } catch {
             step = .failed(error, scannedID: isAboutTheID(error) ? nil : document)
         }
+    }
+
+    private func isRequirementsNotMet(_ error: Error) -> Bool {
+        if case ZkPassportError.RequirementsNotMet = error { true } else { false }
     }
 
     /// A failure that another try with the same ID would only repeat.
